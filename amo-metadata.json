@@ -1,0 +1,10 @@
+{
+  "summary": {
+    "en-US": "Collects all domains a website uses (via its network requests) and sends them in a POST request to your own HTTP server.",
+    "ru": "Собирает все домены, которые использует сайт (по сетевым запросам), и отправляет их POST-запросом на ваш HTTP-сервер."
+  },
+  "categories": ["other"],
+  "version": {
+    "license": "MIT"
+  }
+}

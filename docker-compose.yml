@@ -1,0 +1,22 @@
+services:
+  domain-collector:
+    build: .
+    image: domain-collector
+    container_name: domain-collector
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Кому SSH-ить (user@host). Пусто — SSH отключён, только хранение.
+      DC_SSH_TARGET: root@10.0.0.5
+      DC_SSH_PORT: "22"
+      DC_SSH_COMMAND: /etc/init.d/podkop reload
+      DC_RELOAD_COOLDOWN: "5"
+      # Опц. токен: если задан, POST требует заголовок Authorization: Bearer <токен>.
+      DC_TOKEN: ""
+    volumes:
+      - dc-data:/data                 # SQLite (персистентно между перезапусками)
+      - ./id_podkop:/keys/id_podkop:ro # приватный SSH-ключ (read-only)
+
+volumes:
+  dc-data:

@@ -1,0 +1,98 @@
+// background.js — фоновый event-page.
+// Перехватывает все сетевые запросы, запоминает hostname по каждой вкладке
+// и по запросу из popup отправляет собранные домены на сервер.
+
+const tabDomains = {}; // tabId -> Set<hostname>
+const tabPages = {};   // tabId -> { url }
+
+// Схемы, которые не являются «доменами сайта» — пропускаем.
+const INTERNAL_SCHEMES = new Set([
+  "about:", "moz-extension:", "chrome:", "resource:", "data:", "blob:", "file:", "javascript:",
+]);
+
+function hostnameOf(url) {
+  try {
+    const u = new URL(url);
+    if (INTERNAL_SCHEMES.has(u.protocol)) return null;
+    return u.hostname || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// Один слушатель на все запросы.
+browser.webRequest.onBeforeRequest.addListener(
+  (details) => {
+    const { tabId, type, url } = details;
+    if (type === "main_frame") {
+      // Новая навигация в вкладке — начинаем список заново.
+      tabDomains[tabId] = new Set();
+      tabPages[tabId] = { url };
+    }
+    const host = hostnameOf(url);
+    if (host && tabId >= 0) {
+      if (!tabDomains[tabId]) tabDomains[tabId] = new Set();
+      tabDomains[tabId].add(host);
+    }
+  },
+  { urls: ["<all_urls>"] }
+);
+
+browser.tabs.onRemoved.addListener((tabId) => {
+  delete tabDomains[tabId];
+  delete tabPages[tabId];
+});
+
+async function getDomains(tabId) {
+  const hosts = tabDomains[tabId] ? Array.from(tabDomains[tabId]).sort() : [];
+  let pageUrl = (tabPages[tabId] && tabPages[tabId].url) || "";
+  // Если вкладка была открыта до старта фоновой страницы — возьмём url из tabs API.
+  if (!pageUrl) {
+    try {
+      const tab = await browser.tabs.get(tabId);
+      pageUrl = tab.url || "";
+    } catch (_) {}
+  }
+  return { hosts, pageUrl };
+}
+
+async function sendDomains(tabId) {
+  const { serverUrl } = await browser.storage.local.get("serverUrl");
+  if (!serverUrl) {
+    return { ok: false, error: "URL сервера не задан. Откройте страницу настроек плагина." };
+  }
+  const { hosts, pageUrl } = await getDomains(tabId);
+  const payload = {
+    page: pageUrl,
+    domains: hosts,
+    count: hosts.length,
+    timestamp: new Date().toISOString(),
+  };
+  try {
+    const res = await fetch(serverUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return { ok: res.ok, status: res.status, sent: hosts.length };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) ? err.message : err) };
+  }
+}
+
+// Сообщения от popup. Возвращаем Promise — Firefox пришлёт его как ответ.
+browser.runtime.onMessage.addListener((msg) => {
+  if (!msg || !msg.type) return;
+  switch (msg.type) {
+    case "GET_DOMAINS":
+      return getDomains(msg.tabId);
+    case "SEND_DOMAINS":
+      return sendDomains(msg.tabId);
+    case "RESET_DOMAINS":
+      delete tabDomains[msg.tabId];
+      delete tabPages[msg.tabId];
+      return Promise.resolve({ ok: true });
+    default:
+      return;
+  }
+});

@@ -1,0 +1,46 @@
+:root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; width: 320px; font-size: 13px; color: #1a1a1a; }
+
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px; border-bottom: 1px solid #eee;
+}
+h1 { font-size: 14px; margin: 0; }
+
+.muted { color: #6a6a6a; font-size: 12px; }
+.warn  { color: #b25a00; }
+
+.link {
+  background: none; border: none; cursor: pointer;
+  font-size: 16px; color: #555; line-height: 1;
+}
+
+#server-state { padding: 6px 12px; word-break: break-all; }
+
+.row { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px 4px; }
+.big { font-size: 22px; font-weight: 600; }
+
+#domains {
+  list-style: none; margin: 0; padding: 4px 12px;
+  max-height: 180px; overflow-y: auto;
+}
+#domains li {
+  padding: 2px 0; word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+}
+
+.actions { display: flex; gap: 8px; padding: 8px 12px; }
+button.primary {
+  flex: 1; background: #2563eb; color: #fff; border: none;
+  border-radius: 6px; padding: 7px 12px; cursor: pointer;
+}
+button.primary:disabled { opacity: 0.6; cursor: default; }
+button.ghost {
+  background: #f2f2f2; color: #333; border: 1px solid #ddd;
+  border-radius: 6px; padding: 7px 12px; cursor: pointer;
+}
+
+.status { padding: 6px 12px 10px; font-size: 12px; min-height: 16px; }
+.status.ok  { color: #137a3b; }
+.status.err { color: #c02020; }

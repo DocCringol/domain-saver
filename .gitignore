@@ -1,0 +1,32 @@
+# Локальные env / секреты — НИКОГДА не коммитить
+claude_code_zai_env.sh
+.env
+.env.*
+*.env
+
+# SSH-ключи
+id_podkop
+id_podkop.pub
+*.pem
+*.key
+
+# Локальное состояние web-ext / AMO (привязка к аккаунту)
+.amo-upload-uuid
+web-ext-artifacts/
+*.xpi
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Данные / SQLite
+*.db
+*.sqlite
+*.sqlite3
+
+# OS / редакторы
+.DS_Store
+.idea/
+.vscode/
+*.swp

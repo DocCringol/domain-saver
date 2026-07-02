@@ -1,0 +1,22 @@
+# В образ сервера нужен только server.py; остальное (браузерное расширение,
+# артефакты сборки, локальные БД и ключи) в контекст не тащим.
+.git
+.gitignore
+*.md
+web-ext-artifacts/
+amo-metadata.json
+manifest.json
+background.js
+popup.html
+popup.js
+popup.css
+options.html
+options.js
+options.css
+*.db
+id_podkop
+id_podkop.pub
+claude_code_zai_env.sh
+Dockerfile
+docker-compose.yml
+.dockerignore

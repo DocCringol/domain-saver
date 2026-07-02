@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="options.css" />
+  <title>Domain Collector — настройки</title>
+</head>
+<body>
+  <h1>Настройки Domain Collector</h1>
+  <p class="muted">
+    Адрес HTTP-сервера, на который плагин будет отправлять собранные домены методом POST.
+  </p>
+
+  <label for="server-url">URL сервера</label>
+  <input id="server-url" type="text" placeholder="http://localhost:8080/domains" />
+  <button id="save">Сохранить</button>
+
+  <div id="msg" class="status"></div>
+
+  <details>
+    <summary>Формат отправляемых данных (JSON)</summary>
+    <pre>{
+  "page": "https://example.com/path",
+  "domains": ["cdn.example.com", "api.foo.com", "www.google-analytics.com"],
+  "count": 3,
+  "timestamp": "2026-07-02T10:00:00.000Z"
+}</pre>
+    <p class="muted">В <code>domains</code> попадают все hostname из сетевых запросов страницы: скрипты, стили, картинки, API, аналитика, реклама, iframes и т.д.</p>
+  </details>
+
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <h1>Domain Collector</h1>
+    <button id="open-options" class="link" title="Настройки">⚙</button>
+  </header>
+
+  <div id="server-state" class="muted"></div>
+
+  <div class="row">
+    <span class="big" id="count">0</span>
+    <span class="muted">доменов собрано</span>
+  </div>
+
+  <ul id="domains"></ul>
+
+  <div class="actions">
+    <button id="send" class="primary">Отправить</button>
+    <button id="reset" class="ghost">Очистить</button>
+  </div>
+
+  <div id="status" class="status"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
