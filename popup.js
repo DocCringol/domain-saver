@@ -7,27 +7,56 @@ const btnReset = document.getElementById("reset");
 const btnOptions = document.getElementById("open-options");
 
 let currentTabId = null;
+// Рабочий набор доменов для отправки. Изначально равен всем собранным;
+// кнопкой × домены можно убрать — они не попадут в отправку.
+let kept = new Set();
+let sending = false;
 
 async function activeTab() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   return tab;
 }
 
-function renderDomains(hosts) {
-  elCount.textContent = hosts.length;
+function updateSendState() {
+  btnSend.disabled = sending || kept.size === 0;
+}
+
+function renderDomains() {
+  elCount.textContent = kept.size;
   elList.innerHTML = "";
-  if (!hosts.length) {
+
+  if (kept.size === 0) {
     const li = document.createElement("li");
-    li.className = "muted";
-    li.textContent = "Пока ничего не собрано. Перезагрузите страницу и откройте плагин снова.";
+    li.className = "empty";
+    li.textContent = "Список пуст. Перезагрузите страницу или закройте/откройте окно, чтобы вернуть убранные домены.";
     elList.appendChild(li);
+    updateSendState();
     return;
   }
-  for (const h of hosts) {
+
+  for (const host of Array.from(kept).sort()) {
     const li = document.createElement("li");
-    li.textContent = h;
+
+    const name = document.createElement("span");
+    name.className = "host";
+    name.textContent = host;
+    name.title = host;
+
+    const remove = document.createElement("button");
+    remove.className = "remove";
+    remove.textContent = "×";
+    remove.title = "Не отправлять этот домен";
+    remove.addEventListener("click", () => {
+      kept.delete(host);
+      renderDomains();
+    });
+
+    li.appendChild(name);
+    li.appendChild(remove);
     elList.appendChild(li);
   }
+
+  updateSendState();
 }
 
 async function refresh() {
@@ -45,15 +74,21 @@ async function refresh() {
 
   if (currentTabId == null) return;
   const data = await browser.runtime.sendMessage({ type: "GET_DOMAINS", tabId: currentTabId });
-  renderDomains(data ? data.hosts : []);
+  kept = new Set(data ? data.hosts : []);
+  renderDomains();
 }
 
 btnSend.addEventListener("click", async () => {
-  if (currentTabId == null) return;
-  btnSend.disabled = true;
+  if (currentTabId == null || kept.size === 0) return;
+  sending = true;
+  updateSendState();
   elStatus.textContent = "Отправка…";
   elStatus.className = "status";
-  const res = await browser.runtime.sendMessage({ type: "SEND_DOMAINS", tabId: currentTabId });
+  const res = await browser.runtime.sendMessage({
+    type: "SEND_DOMAINS",
+    tabId: currentTabId,
+    domains: Array.from(kept),
+  });
   if (res && res.ok) {
     elStatus.textContent =
       "Отправлено доменов: " + (res.sent ?? "?") + (res.status ? " (HTTP " + res.status + ")" : "");
@@ -62,7 +97,8 @@ btnSend.addEventListener("click", async () => {
     elStatus.textContent = "Ошибка: " + (res && res.error ? res.error : "неизвестно");
     elStatus.className = "status err";
   }
-  btnSend.disabled = false;
+  sending = false;
+  updateSendState();
 });
 
 btnReset.addEventListener("click", async () => {

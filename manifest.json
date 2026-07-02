@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Domain Collector",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Собирает все домены, которые использует сайт (по сетевым запросам), и отправляет их POST-запросом на ваш HTTP-сервер.",
   "permissions": ["webRequest", "storage", "tabs"],
   "host_permissions": ["<all_urls>"],

@@ -22,13 +22,26 @@ h1 { font-size: 14px; margin: 0; }
 .big { font-size: 22px; font-weight: 600; }
 
 #domains {
-  list-style: none; margin: 0; padding: 4px 12px;
-  max-height: 180px; overflow-y: auto;
+  list-style: none; margin: 0; padding: 4px 8px 4px 12px;
+  max-height: 200px; overflow-y: auto;
 }
 #domains li {
-  padding: 2px 0; word-break: break-all;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 3px 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
 }
+#domains li .host {
+  flex: 1; word-break: break-all; overflow-wrap: anywhere;
+}
+#domains li.empty {
+  color: #6a6a6a; font-family: inherit; font-size: 12px;
+}
+#domains li .remove {
+  flex: none; width: 20px; height: 20px; padding: 0; line-height: 1;
+  border: none; border-radius: 4px; background: transparent;
+  color: #999; font-size: 16px; cursor: pointer;
+}
+#domains li .remove:hover { background: #fde8e8; color: #c02020; }
 
 .actions { display: flex; gap: 8px; padding: 8px 12px; }
 button.primary {

@@ -56,12 +56,14 @@ async function getDomains(tabId) {
   return { hosts, pageUrl };
 }
 
-async function sendDomains(tabId) {
+async function sendDomains(tabId, domainsOverride) {
   const { serverUrl } = await browser.storage.local.get("serverUrl");
   if (!serverUrl) {
     return { ok: false, error: "URL сервера не задан. Откройте страницу настроек плагина." };
   }
-  const { hosts, pageUrl } = await getDomains(tabId);
+  const { hosts: collected, pageUrl } = await getDomains(tabId);
+  // Если плагин передал отфильтрованный список (после ручного удаления) — шлём его.
+  const hosts = Array.isArray(domainsOverride) ? domainsOverride : collected;
   const payload = {
     page: pageUrl,
     domains: hosts,
@@ -87,7 +89,7 @@ browser.runtime.onMessage.addListener((msg) => {
     case "GET_DOMAINS":
       return getDomains(msg.tabId);
     case "SEND_DOMAINS":
-      return sendDomains(msg.tabId);
+      return sendDomains(msg.tabId, msg.domains);
     case "RESET_DOMAINS":
       delete tabDomains[msg.tabId];
       delete tabPages[msg.tabId];
