@@ -137,7 +137,34 @@ www.google-analytics.com
 }
 ```
 
-### systemd (опционально, для постоянной работы)
+### Автозапуск при загрузке ПК (systemd + Docker Compose)
+
+Юнит уже есть в репозитории (`systemd/domain-collector.service`) — он просто
+запускает `docker compose up -d` в этой папке при старте системы:
+
+```bash
+sudo cp systemd/domain-collector.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now domain-collector.service
+```
+
+Проверить:
+
+```bash
+systemctl status domain-collector.service
+docker compose logs -f
+```
+
+Остановить и отключить автозапуск:
+
+```bash
+sudo systemctl disable --now domain-collector.service
+```
+
+### Альтернатива: голый `python3`-процесс без Docker
+
+Если не хочется поднимать Docker, можно запускать `server.py` напрямую тем
+же systemd, без контейнера:
 
 ```ini
 # /etc/systemd/system/domain-collector.service
@@ -147,8 +174,9 @@ After=network.target
 
 [Service]
 Environment=DC_PORT=8080
-Environment=DC_SSH_TARGET=root@10.0.0.5
+Environment=DC_SSH_TARGET=root@192.168.1.1
 Environment=DC_SSH_IDENTITY=/home/dc/.ssh/id_podkop
+Environment=DC_SSH_REMOTE_LIST_PATH=/etc/podkop/domain-collector.list
 ExecStart=/usr/bin/python3 /opt/domain-collector/server.py
 WorkingDirectory=/opt/domain-collector
 Restart=on-failure
