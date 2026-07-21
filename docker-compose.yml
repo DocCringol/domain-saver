@@ -8,9 +8,13 @@ services:
       - "8080:8080"
     environment:
       # Кому SSH-ить (user@host). Пусто — SSH отключён, только хранение.
-      DC_SSH_TARGET: root@10.0.0.5
+      DC_SSH_TARGET: root@192.168.1.1
       DC_SSH_PORT: "22"
       DC_SSH_COMMAND: /etc/init.d/podkop reload
+      # Путь на роутере — сюда заливается актуальный список доменов перед
+      # reload. Нужно один раз добавить этот же путь в
+      # podkop.main.local_domain_lists на роутере (см. README, "Роутер").
+      DC_SSH_REMOTE_LIST_PATH: /etc/podkop/domain-collector.list
       DC_RELOAD_COOLDOWN: "5"
       # Опц. токен: если задан, POST требует заголовок Authorization: Bearer <токен>.
       DC_TOKEN: ""
