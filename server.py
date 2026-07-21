@@ -94,6 +94,23 @@ def insert_domains(domains):
     return new
 
 
+def delete_domains(domains):
+    """Удаляет домены. Возвращает список тех, что реально существовали и были удалены."""
+    deleted = []
+    if not domains:
+        return deleted
+    with _db_lock, db_conn() as c:
+        for d in domains:
+            d = (d or "").strip().lower()
+            if not d:
+                continue
+            cur = c.execute("DELETE FROM domains WHERE domain=?", (d,))
+            if cur.rowcount > 0:
+                deleted.append(d)
+        c.commit()
+    return deleted
+
+
 def all_domains(detail=False):
     with _db_lock, db_conn() as c:
         rows = c.execute(
@@ -205,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -293,6 +310,46 @@ class Handler(BaseHTTPRequestHandler):
             "new": len(new),
             "new_domains": new,
             "reload_queued": bool(new),
+        })
+
+    def do_DELETE(self):
+        u = urlparse(self.path)
+        if u.path not in ("/", "/domains"):
+            self._send(404, {"error": "not found"})
+            return
+        if not self._check_token():
+            self._send(401, {"error": "unauthorized"})
+            return
+
+        length = int(self.headers.get("Content-Length", 0))
+        raw = self.rfile.read(length) if length > 0 else b""
+        try:
+            data = json.loads(raw.decode("utf-8")) if raw else {}
+        except Exception:
+            self._send(400, {"error": "invalid json"})
+            return
+
+        if isinstance(data, list):
+            domains = data
+        elif isinstance(data, dict):
+            domains = data.get("domains") or []
+        else:
+            self._send(400, {"error": "bad payload"})
+            return
+        if not isinstance(domains, list):
+            self._send(400, {"error": "domains must be a list"})
+            return
+
+        deleted = delete_domains(domains)
+        log(f"DELETE {u.path}: запрошено={len(domains)} удалено={len(deleted)}")
+        if deleted:
+            debouncer.request()
+
+        self._send(200, {
+            "ok": True,
+            "deleted": len(deleted),
+            "deleted_domains": deleted,
+            "reload_queued": bool(deleted),
         })
 
     def log_message(self, fmt, *args):  # тихий дефолтный лог; свои сообщения — через log()

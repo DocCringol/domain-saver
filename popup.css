@@ -7,6 +7,7 @@ header {
   padding: 10px 12px; border-bottom: 1px solid #eee;
 }
 h1 { font-size: 14px; margin: 0; }
+.header-actions { display: flex; gap: 4px; }
 
 .muted { color: #6a6a6a; font-size: 12px; }
 .warn  { color: #b25a00; }

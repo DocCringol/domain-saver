@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -10,6 +11,38 @@ import server
 def _restore_config(original):
     server.CONFIG.clear()
     server.CONFIG.update(original)
+
+
+class DeleteDomainsTests(unittest.TestCase):
+    def setUp(self):
+        self._original = dict(server.CONFIG)
+        self.addCleanup(_restore_config, self._original)
+        fd, path = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        self.addCleanup(os.remove, path)
+        server.CONFIG["db"] = path
+        server.db_init()
+        server.insert_domains(["a.com", "b.com", "c.com"])
+
+    def test_deletes_existing_domains_and_reports_them(self):
+        deleted = server.delete_domains(["a.com", "c.com"])
+        self.assertEqual(deleted, ["a.com", "c.com"])
+        self.assertEqual(server.all_domains(), ["b.com"])
+
+    def test_ignores_domains_that_do_not_exist(self):
+        deleted = server.delete_domains(["a.com", "nope.example"])
+        self.assertEqual(deleted, ["a.com"])
+        self.assertEqual(sorted(server.all_domains()), ["b.com", "c.com"])
+
+    def test_empty_list_is_a_no_op(self):
+        deleted = server.delete_domains([])
+        self.assertEqual(deleted, [])
+        self.assertEqual(sorted(server.all_domains()), ["a.com", "b.com", "c.com"])
+
+    def test_domain_matching_is_case_and_whitespace_insensitive(self):
+        deleted = server.delete_domains([" A.COM "])
+        self.assertEqual(deleted, ["a.com"])
+        self.assertEqual(sorted(server.all_domains()), ["b.com", "c.com"])
 
 
 class BuildRemoteCommandTests(unittest.TestCase):

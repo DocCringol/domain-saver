@@ -85,7 +85,40 @@ async function sendDomains(tabId, domainsOverride) {
   }
 }
 
-// Сообщения от popup. Возвращаем Promise — Firefox пришлёт его как ответ.
+async function listAllDomains() {
+  const { serverUrl } = await browser.storage.local.get("serverUrl");
+  if (!serverUrl) {
+    return { ok: false, error: "URL сервера не задан. Откройте страницу настроек плагина." };
+  }
+  const detailUrl = serverUrl + (serverUrl.includes("?") ? "&" : "?") + "detail=1";
+  try {
+    const res = await fetch(detailUrl);
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, domains: data.domains || [] };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) ? err.message : err) };
+  }
+}
+
+async function deleteDomains(domains) {
+  const { serverUrl } = await browser.storage.local.get("serverUrl");
+  if (!serverUrl) {
+    return { ok: false, error: "URL сервера не задан. Откройте страницу настроек плагина." };
+  }
+  try {
+    const res = await fetch(serverUrl, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ domains }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, deleted: data.deleted ?? 0 };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) ? err.message : err) };
+  }
+}
+
+// Сообщения от popup/manage. Возвращаем Promise — Firefox пришлёт его как ответ.
 browser.runtime.onMessage.addListener((msg) => {
   if (!msg || !msg.type) return;
   switch (msg.type) {
@@ -97,6 +130,10 @@ browser.runtime.onMessage.addListener((msg) => {
       delete tabDomains[msg.tabId];
       delete tabPages[msg.tabId];
       return Promise.resolve({ ok: true });
+    case "LIST_ALL_DOMAINS":
+      return listAllDomains();
+    case "DELETE_DOMAINS":
+      return deleteDomains(msg.domains);
     default:
       return;
   }

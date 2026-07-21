@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="manage.css" />
+  <title>Domain Collector — управление доменами</title>
+</head>
+<body>
+  <h1>Отправленные домены</h1>
+  <p class="muted" id="server-state"></p>
+
+  <div class="toolbar">
+    <input id="search" type="text" placeholder="Поиск по доменам…" />
+    <label class="select-all">
+      <input id="select-all" type="checkbox" />
+      Выбрать все (по фильтру)
+    </label>
+    <button id="delete-selected" class="danger" disabled>Удалить выбранные (0)</button>
+  </div>
+
+  <div id="status" class="status"></div>
+
+  <table id="table">
+    <thead>
+      <tr>
+        <th></th>
+        <th>Домен</th>
+        <th>Впервые</th>
+        <th>Обращений</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <p class="muted" id="empty" hidden>Ничего не найдено.</p>
+
+  <script src="manage.js"></script>
+</body>
+</html>

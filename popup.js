@@ -7,6 +7,7 @@ const elServerState = document.getElementById("server-state");
 const btnSend = document.getElementById("send");
 const btnReset = document.getElementById("reset");
 const btnOptions = document.getElementById("open-options");
+const btnManage = document.getElementById("open-manage");
 
 let currentTabId = null;
 // Рабочий набор доменов для отправки. Изначально равен всем собранным;
@@ -111,5 +112,6 @@ btnReset.addEventListener("click", async () => {
 });
 
 btnOptions.addEventListener("click", () => browser.runtime.openOptionsPage());
+btnManage.addEventListener("click", () => browser.tabs.create({ url: browser.runtime.getURL("manage.html") }));
 
 refresh();
