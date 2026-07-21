@@ -1,3 +1,5 @@
+const browser = globalThis.browser || globalThis.chrome;
+
 const elCount = document.getElementById("count");
 const elList = document.getElementById("domains");
 const elStatus = document.getElementById("status");

@@ -2,6 +2,9 @@
 // Перехватывает все сетевые запросы, запоминает hostname по каждой вкладке
 // и по запросу из popup отправляет собранные домены на сервер.
 
+// В Chromium (Vivaldi) нет глобального browser.* — используем chrome.* под тем же именем.
+const browser = globalThis.browser || globalThis.chrome;
+
 const tabDomains = {}; // tabId -> Set<hostname>
 const tabPages = {};   // tabId -> { url }
 

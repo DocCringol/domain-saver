@@ -1,3 +1,5 @@
+const browser = globalThis.browser || globalThis.chrome;
+
 const elUrl = document.getElementById("server-url");
 const elMsg = document.getElementById("msg");
 const elSave = document.getElementById("save");
