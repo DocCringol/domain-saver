@@ -72,6 +72,7 @@
 | `DC_SSH_COMMAND` | `/etc/init.d/podkop reload` | Команда на удалённой машине |
 | `DC_SSH_PORT` | *(пусто)* | Порт SSH (`-p`), если нестандартный |
 | `DC_SSH_IDENTITY` | *(пусто)* | Приватный ключ (`-i`) |
+| `DC_SSH_REMOTE_LIST_PATH` | *(пусто)* | Если задан — перед reload список доменов заливается по SSH в этот файл на роутере (см. `local_domain_lists` в разделе про роутер) |
 | `DC_SSH_TIMEOUT` | `15` | Таймаут SSH-вызова, сек |
 | `DC_RELOAD_COOLDOWN` | `5` | Min интервал между reload, сек (`0` = без debounce) |
 | `DC_TOKEN` | *(пусто)* | Если задан — POST требует `Authorization: Bearer <токен>` |
