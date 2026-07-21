@@ -13,6 +13,13 @@ const INTERNAL_SCHEMES = new Set([
   "about:", "moz-extension:", "chrome:", "resource:", "data:", "blob:", "file:", "javascript:",
 ]);
 
+// Сервер при ошибках обычно шлёт JSON с полем error, но не всегда (например,
+// HTTP 501 на неподдерживаемый метод — это ответ самого http.server, не наш JSON).
+function errorFromResponse(res, data) {
+  if (data && data.error) return data.error;
+  return `HTTP ${res.status}`;
+}
+
 function hostnameOf(url) {
   try {
     const u = new URL(url);
@@ -79,7 +86,11 @@ async function sendDomains(tabId, domainsOverride) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    return { ok: res.ok, status: res.status, sent: hosts.length };
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { ok: false, status: res.status, error: errorFromResponse(res, data) };
+    }
+    return { ok: true, status: res.status, sent: hosts.length };
   } catch (err) {
     return { ok: false, error: String((err && err.message) ? err.message : err) };
   }
@@ -94,7 +105,10 @@ async function listAllDomains() {
   try {
     const res = await fetch(detailUrl);
     const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, status: res.status, domains: data.domains || [] };
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: errorFromResponse(res, data) };
+    }
+    return { ok: true, status: res.status, domains: data.domains || [] };
   } catch (err) {
     return { ok: false, error: String((err && err.message) ? err.message : err) };
   }
@@ -112,7 +126,10 @@ async function deleteDomains(domains) {
       body: JSON.stringify({ domains }),
     });
     const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, status: res.status, deleted: data.deleted ?? 0 };
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: errorFromResponse(res, data) };
+    }
+    return { ok: true, status: res.status, deleted: data.deleted ?? 0 };
   } catch (err) {
     return { ok: false, error: String((err && err.message) ? err.message : err) };
   }
