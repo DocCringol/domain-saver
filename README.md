@@ -219,7 +219,7 @@ docker run -d --name domain-collector --restart unless-stopped \
   -p 8080:8080 \
   -v dc-data:/data \
   -v "$HOME/.ssh/id_podkop:/keys/id_podkop:ro" \
-  -e DC_SSH_TARGET=root@10.0.0.5 \
+  -e DC_SSH_TARGET=root@192.168.1.1 \
   domain-collector
 ```
 
@@ -227,6 +227,29 @@ docker run -d --name domain-collector --restart unless-stopped \
 
 Просто не задавайте `DC_SSH_TARGET` и не монтируйте ключ — контейнер будет работать
 только как приёмник и хранилище, reload пропускается.
+
+## Роутер (podkop)
+
+Сервер сам заливает актуальный список доменов на роутер по SSH перед
+`reload` (см. `DC_SSH_REMOTE_LIST_PATH`), но чтобы podkop реально
+подхватывал этот файл, один раз нужно прописать его в UCI:
+
+```bash
+ssh root@192.168.1.1
+uci add_list podkop.main.local_domain_lists='/etc/podkop/domain-collector.list'
+uci commit podkop
+/etc/init.d/podkop reload
+```
+
+Это не трогает существующие `user_domains` (вручную добавленные домены) и
+`community_lists` — работает вместе с ними.
+
+Почему не через `remote_domain_lists` (URL) — podkop гонит все скачивания
+списков через локальный proxy sing-box (`download_lists_via_proxy`), а тот
+туннелирует всё через VPN, который не может достучаться обратно до этого ПК
+в локальной сети. `local_domain_lists` читает локальный файл на роутере
+напрямую, без сети — поэтому список заливается по SSH (push), а не
+скачивается роутером (pull).
 
 ## Как это работает под капотом
 
