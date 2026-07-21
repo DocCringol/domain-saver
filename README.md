@@ -4,6 +4,10 @@
 (скрипты, стили, картинки, API, аналитика, реклама, iframes, вебсокеты и т.д.) —
 и по кнопке отправляет их POST-запросом на ваш HTTP-сервер.
 
+> Разворачиваете всё с нуля (сервер + автозапуск + Vivaldi + роутер на
+> podkop)? Смотрите пошаговый чек-лист в [`SETUP.md`](SETUP.md). Этот README —
+> справочная документация по каждому компоненту.
+
 ## Файлы
 
 | Файл | Назначение |
@@ -12,7 +16,9 @@
 | `background.js` | Фоновая страница: перехват `webRequest`, хранение и отправка доменов |
 | `popup.html` / `popup.js` / `popup.css` | Окно плагина: список доменов + кнопка «Отправить» |
 | `options.html` / `options.js` / `options.css` | Страница настроек: URL сервера |
+| `vivaldi/manifest.json` | Манифест расширения под Chromium/Vivaldi (MV3, `service_worker`) — остальные файлы в `vivaldi/` являются symlink'ами на файлы выше |
 | `server.py` | Приёмник: хранит домены в SQLite, отдаёт список, дёргает SSH `podkop reload` на новые |
+| `tests/test_server.py` | Юнит-тесты для SSH-команд `server.py` (stdlib `unittest`, без сети) |
 
 ## Установка (временная, для разработки)
 
@@ -23,6 +29,19 @@
 > Временное дополнение живёт до перезапуска Firefox.
 > Для постоянной установки нужно подписать расширение на [addons.mozilla.org](https://addons.mozilla.org/developers/)
 > либо использовать Firefox Developer Edition / ESR с `xpinstall.signatures.required = false` в `about:config`.
+
+## Установка в Vivaldi (и других Chromium-браузерах)
+
+1. Откройте `vivaldi://extensions` (в других Chromium-браузерах — `chrome://extensions`).
+2. Включите **Режим разработчика** (переключатель в правом верхнем углу).
+3. Нажмите **«Загрузить распакованное расширение»** и выберите папку `vivaldi/` из этого репозитория.
+
+> В отличие от Firefox, загруженное так расширение не исчезает при перезапуске
+> браузера — не нужно повторять установку каждый раз.
+>
+> `vivaldi/` — это манифест под Chromium (MV3 `service_worker` вместо
+> Firefox-совместимого `scripts`) плюс symlink'и на те же `background.js`,
+> `popup.*`, `options.*`, что использует Firefox-версия — код не дублируется.
 
 ## Настройка
 
@@ -72,6 +91,7 @@
 | `DC_SSH_COMMAND` | `/etc/init.d/podkop reload` | Команда на удалённой машине |
 | `DC_SSH_PORT` | *(пусто)* | Порт SSH (`-p`), если нестандартный |
 | `DC_SSH_IDENTITY` | *(пусто)* | Приватный ключ (`-i`) |
+| `DC_SSH_REMOTE_LIST_PATH` | *(пусто)* | Если задан — перед reload список доменов заливается по SSH в этот файл на роутере (см. `local_domain_lists` в разделе про роутер) |
 | `DC_SSH_TIMEOUT` | `15` | Таймаут SSH-вызова, сек |
 | `DC_RELOAD_COOLDOWN` | `5` | Min интервал между reload, сек (`0` = без debounce) |
 | `DC_TOKEN` | *(пусто)* | Если задан — POST требует `Authorization: Bearer <токен>` |
@@ -121,7 +141,34 @@ www.google-analytics.com
 }
 ```
 
-### systemd (опционально, для постоянной работы)
+### Автозапуск при загрузке ПК (systemd + Docker Compose)
+
+Юнит уже есть в репозитории (`systemd/domain-collector.service`) — он просто
+запускает `docker compose up -d` в этой папке при старте системы:
+
+```bash
+sudo cp systemd/domain-collector.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now domain-collector.service
+```
+
+Проверить:
+
+```bash
+systemctl status domain-collector.service
+docker compose logs -f
+```
+
+Остановить и отключить автозапуск:
+
+```bash
+sudo systemctl disable --now domain-collector.service
+```
+
+### Альтернатива: голый `python3`-процесс без Docker
+
+Если не хочется поднимать Docker, можно запускать `server.py` напрямую тем
+же systemd, без контейнера:
 
 ```ini
 # /etc/systemd/system/domain-collector.service
@@ -131,8 +178,9 @@ After=network.target
 
 [Service]
 Environment=DC_PORT=8080
-Environment=DC_SSH_TARGET=root@10.0.0.5
+Environment=DC_SSH_TARGET=root@192.168.1.1
 Environment=DC_SSH_IDENTITY=/home/dc/.ssh/id_podkop
+Environment=DC_SSH_REMOTE_LIST_PATH=/etc/podkop/domain-collector.list
 ExecStart=/usr/bin/python3 /opt/domain-collector/server.py
 WorkingDirectory=/opt/domain-collector
 Restart=on-failure
@@ -175,7 +223,7 @@ docker run -d --name domain-collector --restart unless-stopped \
   -p 8080:8080 \
   -v dc-data:/data \
   -v "$HOME/.ssh/id_podkop:/keys/id_podkop:ro" \
-  -e DC_SSH_TARGET=root@10.0.0.5 \
+  -e DC_SSH_TARGET=root@192.168.1.1 \
   domain-collector
 ```
 
@@ -183,6 +231,29 @@ docker run -d --name domain-collector --restart unless-stopped \
 
 Просто не задавайте `DC_SSH_TARGET` и не монтируйте ключ — контейнер будет работать
 только как приёмник и хранилище, reload пропускается.
+
+## Роутер (podkop)
+
+Сервер сам заливает актуальный список доменов на роутер по SSH перед
+`reload` (см. `DC_SSH_REMOTE_LIST_PATH`), но чтобы podkop реально
+подхватывал этот файл, один раз нужно прописать его в UCI:
+
+```bash
+ssh root@192.168.1.1
+uci add_list podkop.main.local_domain_lists='/etc/podkop/domain-collector.list'
+uci commit podkop
+/etc/init.d/podkop reload
+```
+
+Это не трогает существующие `user_domains` (вручную добавленные домены) и
+`community_lists` — работает вместе с ними.
+
+Почему не через `remote_domain_lists` (URL) — podkop гонит все скачивания
+списков через локальный proxy sing-box (`download_lists_via_proxy`), а тот
+туннелирует всё через VPN, который не может достучаться обратно до этого ПК
+в локальной сети. `local_domain_lists` читает локальный файл на роутере
+напрямую, без сети — поэтому список заливается по SSH (push), а не
+скачивается роутером (pull).
 
 ## Как это работает под капотом
 

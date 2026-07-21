@@ -15,6 +15,7 @@ Domain Collector — приёмник для Firefox-расширения.
 
 import json
 import os
+import shlex
 import sqlite3
 import subprocess
 import threading
@@ -32,6 +33,7 @@ CONFIG = {
     "ssh_command":  os.environ.get("DC_SSH_COMMAND", "/etc/init.d/podkop reload"),
     "ssh_port":     os.environ.get("DC_SSH_PORT", ""),          # напр. 22
     "ssh_identity": os.environ.get("DC_SSH_IDENTITY", ""),      # напр. /home/user/.ssh/id_podkop
+    "ssh_remote_list_path": os.environ.get("DC_SSH_REMOTE_LIST_PATH", ""),  # путь на роутере — если задан, список доменов заливается туда перед reload
     "ssh_timeout":  int(os.environ.get("DC_SSH_TIMEOUT", "15")),
     "cooldown":     float(os.environ.get("DC_RELOAD_COOLDOWN", "5")),  # сек между reload (debounce); 0 = без debounce
     "token":        os.environ.get("DC_TOKEN", ""),             # если задан — защищает POST
@@ -106,8 +108,24 @@ def count_domains():
 
 
 # ---------- SSH reload с debounce ----------
-def build_ssh_args():
-    """Собирает argv для ssh. Команда фиксирована из конфига — домены в shell не идут."""
+def build_remote_command():
+    """Команда, которая выполняется на роутере: обычный reload, либо —
+    если задан DC_SSH_REMOTE_LIST_PATH — сначала заливка актуального
+    списка доменов (из stdin) в файл, затем reload."""
+    if CONFIG["ssh_remote_list_path"]:
+        remote_path = CONFIG["ssh_remote_list_path"]
+        remote_dir = os.path.dirname(remote_path) or "."
+        return (
+            f"mkdir -p {shlex.quote(remote_dir)} && "
+            f"cat > {shlex.quote(remote_path)} && "
+            f"{CONFIG['ssh_command']}"
+        )
+    return CONFIG["ssh_command"]
+
+
+def build_ssh_args(remote_command):
+    """Собирает argv для ssh. Команда фиксирована из конфига — домены в shell
+    не подставляются, они уходят только через stdin (см. run_ssh_reload)."""
     args = ["ssh"]
     if CONFIG["ssh_port"]:
         args += ["-p", str(CONFIG["ssh_port"])]
@@ -115,7 +133,7 @@ def build_ssh_args():
         args += ["-i", CONFIG["ssh_identity"]]
     args += ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
              "-o", "StrictHostKeyChecking=accept-new",
-             CONFIG["ssh_target"], CONFIG["ssh_command"]]
+             CONFIG["ssh_target"], remote_command]
     return args
 
 
@@ -123,10 +141,12 @@ def run_ssh_reload():
     if not CONFIG["ssh_target"]:
         log("SSH reload пропущен: DC_SSH_TARGET не задан")
         return
-    args = build_ssh_args()
+    remote_command = build_remote_command()
+    args = build_ssh_args(remote_command)
+    ssh_input = "".join(d + "\n" for d in all_domains()) if CONFIG["ssh_remote_list_path"] else None
     log("SSH reload: " + " ".join(args))
     try:
-        r = subprocess.run(args, timeout=CONFIG["ssh_timeout"], capture_output=True, text=True)
+        r = subprocess.run(args, input=ssh_input, timeout=CONFIG["ssh_timeout"], capture_output=True, text=True)
         if r.returncode == 0:
             log("SSH reload OK")
             if r.stdout.strip():

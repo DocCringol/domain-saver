@@ -30,3 +30,6 @@ __pycache__/
 .idea/
 .vscode/
 *.swp
+
+# Claude Code — локальные настройки сессии
+.claude/
